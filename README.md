@@ -1,160 +1,227 @@
-<h1 align=center>renut_nx_ultimate_base</h1>
+<div align=center>
 
-<p align=center>The Renut renderer for Nintendo Switch ports of Xbox 360 games, with every universal fix and optimisation of the ports so far in one place.</p>
+<img src="app/src/sims3/icon.jpg" alt="Sims3-NX icon" width="25%">
 
-Each Switch port of an Xbox 360 game here (Banjo-Kazooie: Nuts & Bolts, Kameo, Halo 3, Viva Piñata, Ridge Racer 6, Sonic &
-All-Stars Racing Transformed, Blur, Pac-Man CE DX, Bangai-O HD and the others) carries its own copy of
-[reNut](https://github.com/masterspike52/reNut)'s Direct3D-level renderer on deko3d, and each copy fixed things the others
-never met. This repository puts them together: [katamari-nx](https://github.com/ChanseyIsTheBest/katamari-nx) 1.0.1 with
-the universal fixes and optimisations of the other ports applied to it, port by port, each with its source, its tests and
-its switch. A new port starts from here instead of from one game's copy.
+</div>
+<h1 align=center>Sims3-NX</h1>
 
-> [!NOTE]
-> As checked in, this builds **Beautiful Katamari**: the game layer (code generation manifest, hooks, keys, hand-written
-> functions) is katamari-nx's. The renderer, the shader translator, plume, the SDK and the tools are the shared part. You
-> need your own copy of a game to build anything; this repository holds no game files and no code generated from a game.
+An unofficial native Nintendo Switch port of the Xbox 360 version of **The Sims 3** (title update 1).
 
-## What's in it
+It's not an emulator. The game's PowerPC code (`default.xex` and `Sims3.xex`) is statically recompiled to C++ and compiled for
+the Switch, and the game's Xenos GPU commands are drawn directly with the Switch GPU's own API,
+[deko3d](https://github.com/devkitPro/deko3d). Since version 0.2.0 the port is built on
+[renut_nx_ultimate_base](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base) by ChanseyIsTheBest.
 
-Every fix, with its source port and commit, the evidence for it, how it was tested here and its switch, is in
-[docs/ultimate-fixes.md](docs/ultimate-fixes.md); [docs/changelog.md](docs/changelog.md) has one line per port. In short:
+> [!IMPORTANT]
+> **No game files are included**, and no code generated from the game. You need your own Xbox 360 copy of The Sims 3,
+> **USA/Europe disc (En, Fr, De, Es, It, Nl; media ID 21CDDF46)**, and its **Title Update 1**. Other versions will not run.
+> This project does not host or link to game data.
 
-<div align="center">
+## Versions
 
-| Area | What the base has | From |
+| Version | What | How to get it |
 | --- | --- | --- |
-| Clipping, geometry, depth | the user clip enable at every command list, the game's clip plane for every vertex shader, both cull bits, vertex kill only when every vertex is killed; strip restarts, export-only shaders, finite vertex floats, missing inputs; the game's depth bias, compressed depth decompressed before a read, the EDRAM depth restore; `invariant gl_Position` so depth-equal passes cover the same pixels | rr6-nx, kameo-nx, vivapinata-nx, keflings-nx, halo3-nx, sasrt-nx, dishonored-nx |
-| Textures, targets, resolves | the fetch constant over SetTexture's pointer, fetch signs, exponents and integer formats, volumes, DXT3A; Kameo's hand-overs, gamma targets, 16-bit fixed targets, one EDRAM view through another, resolves that keep their target, occlusion queries; the 7e3 clamp; zero-level textures watched until their data comes | rr6-nx, kameo-nx, halo3-nx, sasrt-nx, vivapinata-nx, blur-nx, dishonored-nx |
-| Command buffers, memexport | replays inheriting the running device, recorded shader binds, memexport in place, tiles run once for every predicated tile | halo3-nx, sasrt-nx, vivapinata-nx |
-| Shader translator and passes | each fetch's own filters and LOD bias, the cube op, tessellation, indexed literals, raw vertex fetch; the fetch spec, plain fetches, the shader rounds (GPU items with in-run A/B targets), early alpha kill, the vertex fetch types | vivapinata-nx, kameo-nx, sasrt-nx, banjo-nx, feedingfrenzy-nx, dishonored-nx |
-| Renderer speed | small captures, the stream cache, NEON delta masks, the texture memo, specialised pipelines, resolves skipped or copied, the render queue as a lock-free ring, dynamic resolution, SMAA | bangaio-nx, kameo-nx, sasrt-nx, vivapinata-nx, sa2-nx, dishonored-nx |
-| Generated code and machine copies | the post-codegen passes (flush-mode flow, single floats, vector forms, dcbz as DC ZVA, stack forwarding); machine copies of hot functions in place, with whole-program register liveness and a guard that compares them with the original; the [memory predictor](docs/memory-predictor.md), which fetches a game's data before it asks | banjo-nx, sa2-nx, sasrt-nx, blur-nx, katamari-nx |
-| Hand-written natives | [natives/](natives/README.md): every port's, 281 from 29 games, with a finder that lists the ones a new game's code has (reference code, not built) | every port, F3NX, nier-nx, blacklight_reswitch |
-| Memory, threads, audio, SDK | a memory governor, guest thread stacks pooled (8 MB each), the SDK in the Switch's LTO and PGO, event waits on an address, lock-free XMA kicks (off), the XMA frame cache, rumble, guest sign-in for players 2-4, the time asleep not reaching the game, multi-disc games, LZ4-packed game files | sasrt-nx, blur-nx, feedingfrenzy2-nx, mk9-nx, ds3-nx, LostOdysseyRecomp |
+| **0.2.0** (this source) | The port moved to a new, faster base; returning to the main menu reworked | **Source only.** You [build it](#building-from-source) from your own disc: a finished NRO contains the game's own recompiled code |
+| 0.1.1 | The version before the move | [Releases](../../releases); its source is at the tag [`v0.1.1`](../../tree/v0.1.1) |
 
-</div>
+### New in 0.2.0
 
-Each fix keeps its source port's switch name. Nearly all are on by default; [docs/off-by-default.md](docs/off-by-default.md)
-lists the ones that are not and why (a fix one game needs that breaks another's picture, a faster form that is not exact,
-a speed-up the console measured as slower, a trial). Any of them can be set from a game's toml.
+- **The new base:** its code generator, its optimisation passes over the game's code, and its Switch runtime. The renderer is still
+  this port's own.
+- **Less work for the main game thread**, which was the limit: about 70 % of a core in a play session, where it used to be about 99 %.
+  See [Performance](#performance) for the frame rates.
+- **A leaner form of the game's code** is on by default (`non_volatile_as_local` and the keys next to it in
+  `app/renut_config.toml`): most of the console's registers become plain C++ variables. It has run in an emulator only so far,
+  not on a real console. To build without it, use the commit before "The leaner form of the game's code".
+- **Back to the main menu:** the game does that by starting itself again, which crashed with some forwarders. The Switch's
+  system restarts it now. This has not been confirmed on a real console yet either.
+- **The GPU and memory clocks** are asked for by the port itself in handheld (460 MHz and 1600 MHz, one of Nintendo's own
+  profiles).
 
-## Defaults a new port settles
+## What you need
 
-- **SMAA is on** (`banjo_renut_smaa`) but runs only right after the draw whose pixel shader is listed in
-  `banjo_renut_smaa_after_ps`: until a game lists its own final composite (the last full-screen draw before the HUD), the
-  10 s log line says "SMAA ... 0 frames". `banjo_renut_diag_draw_log_s` logs a frame's draws to find it.
-- **MSAA is off** (`msaa_level` 1). A game's own sample count changes its picture: the port's decision.
-- **The keys of off-by-default.md section 1** fix one game's picture and break another's: a game turns one on only after
-  its own comparison shows the same fault.
-- **The machine copies' register liveness** relies on the 360 calling convention: check it on the game with
-  `tools/cc_entry_census.py` and `tools/cc_exit_census.py` ([docs/building.md](docs/building.md)).
-- **Guest thread stacks are 8 MB** (`switch_guest_stack_mb`); a game with deep recursion sets 16.
-- **Translator and pass changes** take effect when the game's shader package is made again; before a console
-  measurement, build its DKSH cache (`tools/deko3d_variant_cache.py`) so a first run does not compile while it draws.
+- A Switch running custom firmware (Atmosphère) with the Homebrew Menu.
+- Your own extracted Xbox 360 disc: the folder with `default.xex`, `Sims3.xex`, `GameData/`, `UI/`, and so on
+  (about 3.8 GB). From a disc image (`.iso`) you can extract it with `tools/extract_iso.py` or
+  [extract-xiso](https://github.com/XboxDev/extract-xiso).
+- Your own Title Update 1 package for that disc: `454108E2/000B0000/tu00000004_00000000`.
+- Python 3 on your computer, for the small helper scripts in `tools/` (standard library only).
+- **An overclock tool is strongly recommended** (see [Performance](#performance)).
 
-## State
+## How to install
 
-> [!WARNING]
-> The base (Beautiful Katamari) runs on a real console, last on 2026-12-12 with ports 739-752, but most ports here were
-> not measured there one by one: their rows in [docs/ultimate-fixes.md](docs/ultimate-fixes.md) say what was run, and many
-> carry their source port's console measurements.
+1. Put the program at `sdmc:/switch/Sims3/sims3.nro`: your own build of 0.2.0, or the 0.1.1 zip from the
+   [Releases](../../releases) page extracted to the root of your SD card. Updating from 0.1.1, only this file changes; your
+   game files and saves stay as they are.
+2. Copy your **whole extracted disc** into `sdmc:/switch/Sims3/game/`, so that `default.xex` is at
+   `sdmc:/switch/Sims3/game/default.xex`.
+3. Extract the title update into the `update/` folder:
 
-- Every port builds for the Switch (the everyday NRO, a guard NRO and an LTO + PGO NRO) and for the PC.
-- Each was tested here with Beautiful Katamari: the PC verify (the CPU verify and the guard on every machine copy:
-  0 differences), Ryujinx runs, the shader difftests for the shader passes, as its row in ultimate-fixes.md says. Menus,
-  the hub and a new game through to the practice room run with no errors logged, and the Switch build's picture matches
-  the PC's.
-- Katamari does not record command buffers, use memexport, draw 7e3 targets or bind textures by fetch constant alone, so
-  the fixes for those are only build-tested here; their source ports tested them.
-- The PGO profile in `pgo/` is katamari-nx 1.0.0's (the hooked form, no SDK counts); `pgo-inplace/` (the in-place copies'
-  profile) is empty: a port trains its own.
+   ```
+   python tools/extract_tu.py tu00000004_00000000 update
+   ```
 
-## Starting a port from it
+   It checks every file and tells you if the package is a different version. Copy the contents of the `update`
+   folder it made (`globalpatch.idx`, `Sims3.xexp`, `PrivLoader.xexp` and `GameplayRelease/`) to
+   `sdmc:/switch/Sims3/update/`. **Do not copy `default.xexp`**: the script leaves it out on purpose, and the game
+   will not start if it is in `update/`.
+4. Optional but useful: check your files before copying them to the card.
 
-[docs/porting-a-360-game-prompt.md](docs/porting-a-360-game-prompt.md) is the whole order of work, as a prompt for a
-coding-agent session. In short:
+   ```
+   python tools/check_game.py <your game folder> <your update folder>
+   ```
 
-1. Swap the game layer: `app/renut_manifest.toml` (the code generation config), the game's keys and fixes
-   (`app/src/katamari_*`, `app/src/cpu/hot`), its tomls (`app/katamari_switch*.toml`, `tools/make_katamari_tomls.py`,
-   `dist/switch/katamari-nx`) and its icon.
-2. Bind the D3D hooks to your game's own functions. They are bound to Katamari's addresses (XDK 2.0.5632); a game on
-   another XDK needs its own device layout ([docs/xdk-notes.md](docs/xdk-notes.md) has what ports at XDK 2.0.11164 met).
-   Some hook bodies wait for a game's own function ([docs/ultimate-fixes.md](docs/ultimate-fixes.md), "Needs the game's
-   own function address").
-3. Build as [docs/building.md](docs/building.md) describes: the PC build first (it runs the code generator and the
-   post-codegen steps, and builds the shader translator), then the shaders, then the NRO; then the tests.
-4. Settle the defaults above, then make its web installer from
-   [renut_nx_ultimate_installer](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_installer).
+5. Start **The Sims 3** from a forwarder to `sims3.nro`, or from the Homebrew Menu in **title takeover mode** (hold R while
+   launching a real game). Not from the album applet: the port needs the full memory of a game. With a forwarder the
+   game can also start itself again when you go back to its main menu; in title takeover mode it closes, and the next start
+   goes on to the main menu.
 
-## Build
+The final layout on the SD card:
 
-Windows, LLVM clang and the VS Build Tools for the PC build; devkitA64, libnx and deko3d from
-[devkitPro](https://devkitpro.org) for the Switch; Python; and your own copy of the game. The whole process is in
-[docs/building.md](docs/building.md).
+```
+sdmc:/switch/Sims3/
+├── sims3.nro
+├── fps.txt, gpu460.txt     (optional, see below)
+├── sims3.toml              (optional, game language, see below)
+├── game/                   your extracted disc
+│   ├── default.xex
+│   ├── Sims3.xex
+│   ├── PrivLoader.xex
+│   ├── GameData/  GameplayRelease/  UI/  ...
+├── update/                 Title Update 1, from extract_tu.py
+│   ├── globalpatch.idx  Sims3.xexp  PrivLoader.xexp     (no default.xexp)
+│   └── GameplayRelease/
+└── logs/                   written by the port (attach the latest one to bug reports)
+```
 
-<div align="center">
+## Performance
 
-| Folder | Contents |
+The Sims 3 is heavy for the Switch. In handheld the port asks for the GPU at 460 MHz and the memory at 1600 MHz itself. It leaves
+the CPU at the system's 1020 MHz, so **raise the CPU with an overclock tool**, such as
+[sys-clk](https://github.com/retronx-team/sys-clk) or one of its forks, with a profile for the title you launch the game from. Only
+use clock speeds your console and your tool support; overclocking is at your own risk.
+
+Median frames per second on a real console in handheld, by how much the game draws in a frame. CPU 1326 MHz, GPU 460 MHz,
+memory 1600 MHz, cap at 30, one 13-minute session:
+
+| Draws a frame | Before the move | 0.2.0 without the leaner form |
+| --- | --- | --- |
+| 600 to 900 | 25 to 26 | 24.4 |
+| 900 to 1200 | 22.5 to 23 | **24.2** |
+| 1200 to 1500 | 19 | **20.4** |
+| 1500 to 1800 | 16 to 18 | **18.0** |
+| over 1800 | 13 to 15 | **15.6** |
+
+These are normal play sessions, not a fixed benchmark. "Before the move" is the last three sessions of development builds made after
+0.1.1. The leaner form has not been measured on a console yet.
+
+Two small text files next to `sims3.nro` change the defaults:
+
+| File | What to write in it |
 | --- | --- |
-| `app/` | The game layer and the renderer (`app/src/renut_engine/gpu`), the shader translator (`app/thirdparty/reblue-XenosRecomp`), plume, the CMake project ([app/README.md](app/README.md)) |
-| `sdk/` | ReXGlue SDK with the Horizon layer and the code generator changes |
-| `tools/` | Code generation steps, build and test scripts, shader tools, the difftests (`tools/difftest`) |
-| `pgo/` | katamari-nx's PGO profile (counts of which code ran, no game code or data) |
-| `dist/` | The settings of the test builds |
-| `docs/` | The documentation (below; [docs/README.md](docs/README.md) is its index) |
-| `shaders/` | masseffect-nx's old shader tools, not used by Renut's build ([shaders/README.md](shaders/README.md)) |
+| `fps.txt` | The frame rate cap: `30` (default), `60`, or `0` for no cap |
+| `gpu460.txt` | `0`: do not ask for the GPU and memory clocks, for example when your overclock tool sets them |
 
-</div>
+## Language
 
-## Documentation
+The game uses the language of the (emulated) Xbox 360 system settings, English by default. To change it in the
+game, **hold − (minus) for half a second**, on the main menu or while playing: a menu opens. Go to **Language**,
+pick one with Left / Right and press **A**. The port saves the choice and restarts the game in that language, so
+save your game first. A short "Hold − Language" note shows in the bottom corner after the game starts.
+A quick tap of − is still the game's own Back button.
 
-| Page | What it is |
+The choice is stored in a text file named `sims3.toml` next to `sims3.nro`. You can also write it by hand, one line,
+for example for French:
+
+```
+user_language = 4
+```
+
+| Language | Value |
 | --- | --- |
-| [docs/README.md](docs/README.md) | The index: where to start for each task, and what each page is |
-| [docs/building.md](docs/building.md) | Building, code generation, the shaders, the Switch builds, PGO, the installer, tests |
-| [docs/porting-a-360-game-prompt.md](docs/porting-a-360-game-prompt.md) | Starting a new port from the base: the order of work and the rules |
-| [docs/syncing-a-port-prompt.md](docs/syncing-a-port-prompt.md) | Bringing a port up to the base's newest commit: the order of work, every 2 days |
-| [docs/ultimate-fixes.md](docs/ultimate-fixes.md) | Every fix the base took, with its source, evidence, tests and switch |
-| [docs/changelog.md](docs/changelog.md) | One line per port |
-| [docs/off-by-default.md](docs/off-by-default.md) | The switches that are off by default, and why |
-| [docs/optimising-functions.md](docs/optimising-functions.md) | The hot-function method: machine copies and hand-written natives (Katamari's numbers) |
-| [docs/hand-and-machine-optimising-guide.md](docs/hand-and-machine-optimising-guide.md) | sasrt-nx's guide to the same, with its later tools |
-| [docs/memory-predictor.md](docs/memory-predictor.md) | The memory predictor: a game's data fetched before it asks, and how to make a game's own rules |
-| [docs/sasrt-batch-cc2.md](docs/sasrt-batch-cc2.md) | The machine copies' register liveness and stack forwarding, and the calling-convention traps |
-| [docs/xdk-notes.md](docs/xdk-notes.md) | What ports at later XDKs met |
-| [docs/katamari-notes.md](docs/katamari-notes.md), [docs/codegen-crash-fixes.md](docs/codegen-crash-fixes.md) | katamari-nx's notes and crash fixes: the worked example |
-| [renut-nx's docs](https://github.com/ChanseyIsTheBest/renut-nx/tree/master/docs) | The method docs the base was built on: the renderer guide, the enhancements reference, deko3d, PGO and LTO |
+| English (default) | 1 |
+| German | 3 |
+| French | 4 |
+| Spanish | 5 |
+| Italian | 6 |
+
+The disc also has Dutch, but the Xbox 360 had no Dutch system language, so this setting cannot select it.
+
+## Status
+
+Working on hardware: the main menu, Create a Sim, the neighbourhood and lots, saving, and long play sessions. Saves made with any controller go to one shared profile.
+
+Known issues:
+
+- Busy scenes drop to the high teens.
+- Outfit thumbnails can glitch the first time a category is opened.
+- In 0.1.1, returning to the main menu from a game can crash. 0.2.0 has a fix that has not been confirmed on a console yet.
+- Some interface elements (skill bars) show small drawing errors.
+
+### Troubleshooting
+
+- **The game closes right after launch**, and the log says `XEX patch image key doesn't match original XEX!` for
+  `default.xexp`: delete `sdmc:/switch/Sims3/update/default.xexp`. If the log names `Sims3.xexp` instead, your disc
+  or title update is a different version; run `tools/check_game.py` to see which file differs.
+
+Bug reports are welcome in [Issues](../../issues): include the latest log from `sdmc:/switch/Sims3/logs/`, a
+screenshot, and what you were doing.
+
+## Building from source
+
+This is for developers, and not a one-command process yet. It has been done on one Windows PC only; a clean clone has not been built
+from scratch. You need LLVM clang and the Visual Studio Build Tools, [devkitPro](https://devkitpro.org) (devkitA64, libnx, deko3d),
+Python 3, and Docker for the shaders. [docs/building.md](docs/building.md) is the base's guide and explains each step; it uses
+Beautiful Katamari's names. `tools/pc_env.bat` and `tools/build_switch.bat` name the tool folders: set them for your PC first.
+
+1. **The game's executables:** put `default.xex` and `Sims3.xex` from your disc and `Sims3.xexp` from `tools/extract_tu.py`
+   into `app/assets/`. The code generator applies the title update itself.
+2. **The code generator:** build `rexglue.exe` into `sdk/out/win-amd64/` (docs/building.md, section 2).
+3. **The game's code:** from Git Bash, `tools/sims3_regen.sh`. It generates the C++ code, adds this port's few inserts, checks
+   the register marks and runs the base's passes. The passes take over an hour.
+4. **The shaders:** the game's shaders are translated when the port is built. A build saves the microcode of every shader it does not
+   know to `sdmc:/switch/Sims3/capture/` (`vs_*.bin`, `ps_*.bin`) while you play; collect those files in `work/ucode/`. Then:
+
+   ```
+   docker run --rm -v "$PWD:/nx" -v sims3-build:/b devkitpro/devkita64 sh /nx/tools/docker/build_uam.sh
+   mkdir -p out/sims3
+   docker run --rm -v "$PWD:/nx" -v sims3-build:/b devkitpro/devkita64 sh /nx/tools/docker/build_shaders.sh /nx/out/sims3/sims3_ui_shaders.h
+   ```
+
+   The first line builds a patched `uam`, once: the standard one gives Sims green portraits.
+5. **The NRO:**
+
+   ```
+   set CMAKE_EXTRA=-DREXGLUE_SWITCH_LINK_MODULES=ON -DBANJO_GEN_STORE_CARDS=OFF
+   tools\build_switch.bat
+   ```
+
+   Copy the `renut.nro` it makes in `app\out\switch` to the card as `sims3.nro`. For a − menu that can also turn on the game's
+   built-in cheats, set `SIMS3_CHEATS` to 1 in `app/src/sims3/sims3_build.h`.
+
+Where things are: `app/src/sims3/deko3d_graphics.cpp` is the Xenos-to-deko3d renderer (PM4 command processing, EDRAM and resolves,
+tiled textures and mip chains, and the shader translation glue), `sdk/src/ui/switch_restart.cpp` the restart through the
+system, and [docs/ultimate-sync.md](docs/ultimate-sync.md) lists what differs from the base and why.
 
 ## Credits
 
-- **ChanseyIsTheBest** — the ports and this base.
-- **[Tom Clay](https://github.com/rexglue/rexglue-sdk)** — the ReXGlue SDK, built on the work of the
-  **[Xenia](https://xenia.jp)** team.
-- **reNut and [masterspike52](https://github.com/masterspike52/reNut)** — reNut's Direct3D-level renderer (reused with its
-  author's permission); reNut's own contributors are credited in [app/README.md](app/README.md).
-- **[StevensND](https://github.com/StevensND/nfsmw-nx)** — nfsmw-nx: the Switch layer of the SDK and much of the method.
-- **[nebadasSwifty](https://github.com/nebadasSwifty/masseffect-nx)** — masseffect-nx.
-- **[hedge-dev](https://github.com/hedge-dev/XenosRecomp)** — XenosRecomp, the Xenos shader translator.
-- **[plume](https://github.com/renderbag/plume)** (from UnleashedRecomp), **[deko3d](https://github.com/devkitPro/deko3d)**
-  and **[uam](https://github.com/devkitPro/uam)** by fincs, with SwitchWakerHD's uam patches.
-- **[devkitPro](https://devkitpro.org) and [switchbrew](https://github.com/switchbrew/libnx)** — devkitA64 and libnx.
-- **[KhronosGroup](https://github.com/KhronosGroup/SPIRV-Cross)** — SPIRV-Cross.
-- The ports whose fixes are here: [renut-nx](https://github.com/ChanseyIsTheBest/renut-nx),
-  [katamari-nx](https://github.com/ChanseyIsTheBest/katamari-nx), [kameo-nx](https://github.com/ChanseyIsTheBest/kameo-nx),
-  [bangaio-nx](https://github.com/ChanseyIsTheBest/bangaio-nx), [pacman-nx](https://github.com/ChanseyIsTheBest/pacman-nx),
-  [keflings-nx](https://github.com/ChanseyIsTheBest/keflings-nx), [sa2-nx](https://github.com/ChanseyIsTheBest/sa2-nx),
-  [futari-nx](https://github.com/ChanseyIsTheBest/futari-nx),
-  [feedingfrenzy-nx](https://github.com/ChanseyIsTheBest/feedingfrenzy-nx), the Halo 3, Viva Piñata, Ridge Racer 6, Sonic &
-  All-Stars Racing Transformed, Blur and Feeding Frenzy 2 ports, [dishonored-nx](https://github.com/cznn999/dishonored-nx)
-  (cznn999), mk9-nx (Thorhax), ds3-nx (VasilkovND) and LostOdysseyRecomp.
-- The other libraries listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **[ChanseyIsTheBest](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base)**: the base this port is built on.
+- **Zumoly**: this port and its renderer.
+- **[Tom Clay](https://github.com/rexglue/rexglue-sdk)**: the ReXGlue SDK, built on the work of the **[Xenia](https://xenia.jp)** team.
+- **[StevensND](https://github.com/StevensND/nfsmw-nx)** (nfsmw-nx) and
+  **[nebadasSwifty](https://github.com/nebadasSwifty/masseffect-nx)** (masseffect-nx): the Switch layer of the SDK.
+- **[deko3d](https://github.com/devkitPro/deko3d)** and **[uam](https://github.com/devkitPro/uam)** by fincs, with SwitchWakerHD's
+  patches; **[devkitPro](https://devkitpro.org)** and **[switchbrew](https://github.com/switchbrew/libnx)** for devkitA64 and libnx.
+- Every port whose fixes the base carries, and the other libraries: the
+  [base's own credits](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base#credits) and
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Legal
+The port was written with Claude Code.
 
-No affiliation with Microsoft, Nintendo or any game's publisher. This repository contains no game files and no code
-generated from a game. Users must provide their own legally obtained copy, and everything made from it (`app/generated/`,
-the shaders) is made on their own computer. Running homebrew requires custom firmware, which violates Nintendo's ToS and can
-get a console banned — your call.
+## License
 
-Source code is provided under the GPL-3.0 License (see [LICENSE](LICENSE)), like the ports it builds on. The SDK keeps its
-BSD-3-Clause license (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+[GPL-3.0](LICENSE), as the base, with the parts under other licences listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The Sims and The Sims 3 are trademarks of Electronic Arts Inc. Sims3-NX is an unofficial fan project, not affiliated
+with, endorsed or sponsored by Electronic Arts, Nintendo or Microsoft. You need your own legally obtained copy of the
+game.

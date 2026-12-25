@@ -59,6 +59,8 @@ def code_address_re(gen):
     for p in _glob.glob(os.path.join(gen, '*_init.cpp')):
         if re.search(r'\{ 0x83[0-9A-Fa-f]{6},', open(p, encoding='utf-8', errors='ignore').read()):
             return r'(?<![0-9A-Fa-f])(8[23][0-9A-Fa-f]{6})(?![0-9A-Fa-f])'
+        if re.search(r'\{ 0x(?:8[4-9A-F]|9)[0-9A-Fa-f]+,', open(p, encoding='utf-8', errors='ignore').read()):
+            return r'(?<![0-9A-Fa-f])([89][0-9A-Fa-f]{7})(?![0-9A-Fa-f])'  # Sims3-NX: the game's code is at 0x88290000-0x89261A90
     return r'(?<![0-9A-Fa-f])(82[0-9A-Fa-f]{6})(?![0-9A-Fa-f])'
 
 

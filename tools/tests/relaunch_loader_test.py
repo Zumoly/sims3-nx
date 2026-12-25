@@ -55,6 +55,22 @@ check(j > 0 and 'h != self' in fn and 'h && ' in fn, 'the pause skips the caller
 check('lock' not in fn and 'malloc' not in fn and 'new ' not in fn, 'the pause takes no lock and allocates nothing')
 check('pause(g_thread.handle);' in fn and 'for (auto& s : g_slots)' in fn, 'the profiler thread and every slot')
 
+# Sims3-NX (2026-12-25): the restart through the system comes first; the loader's way is what is left when it returns.
+check('REXCVAR_DEFINE_BOOL(xam_relaunch_by_system, true, "Kernel"' in x, 'xam_relaunch_by_system: defined, on')
+code_x = re.sub(r'//[^\n]*', '', x)
+loads = len(re.findall(r'\n +envSetNextLoad\(__system_argv', code_x))
+asked = len(re.findall(r'\n +RestartThroughSystem\(\);\n +envSetNextLoad\(__system_argv', code_x))
+check(loads == asked == 2, 'both restarts ask the system right before the loader: %d of %d' % (asked, loads))
+check('REXCVAR_DEFINE_INT32(xam_relaunch_test, 0, "Kernel"' in x, 'the test restart is off by default')
+r = read('sdk/src/ui/switch_restart.cpp')
+fn = re.sub(r'//[^\n]*', '', r[r.find('RexSwitchLeaveThroughSystem(unsigned long long target) {'):])
+order = [fn.find(t) for t in ('appletLockExit();', 'appletRequestLaunchApplication(', 'RexSwitchPauseOtherThreads();', 'appletUnlockExit();\n  Leave(')]
+check(all(o >= 0 for o in order) and order == sorted(order), 'order: exit held, start asked, threads paused, exit let go: %r' % order)
+leave = re.sub(r'//[^\n]*', '', r[r.find('[[noreturn]] void Leave'):r.find('}  // namespace')])
+for bad in ('malloc', 'printf', 'fopen', 'REXLOG', 'std::', '__libnx_exit', '_exit('):
+    check(bad not in leave.replace('svcExitProcess', ''), 'nothing that may take a paused thread\'s lock at the end (%s)' % bad)
+check('switch_restart.cpp' in read('sdk/cmake/rexglue_switch.cmake'), 'switch_restart.cpp is built')
+
 if FAILS:
     sys.exit(1)
 print('relaunch_loader_test: OK')

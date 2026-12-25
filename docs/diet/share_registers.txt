@@ -1,0 +1,11 @@
+# Functions that read registers their parent set and have NO save helper of their own: they need share_registers under the register diet.
+# tools/read_before_write.py on the raw generated code (before post_codegen.py), --noreturn=88F18990,890339E0,89033B90, 2026-12-25; the
+# setjmp snapshots (xer/cr/ctr of the ppc_setjmp callers) left out.
+0x88DF10A0  r28 r29   (cases of a switch read past its end; r30 and r31 saved with plain stores)
+0x88F30EE4  r19       (a fragment)
+#
+# WRONG until 2026-12-25 (marked from a run without --noreturn): 27 whole functions that start with `bl __savegprlr_N`. The mark leaves that
+# save out, so they destroyed their caller's r14-r31; the game's run-time shader compiler crashed in sub_89074160 (guest 0xFFFFE028):
+# 88D3EA28 88D7E6C8 8905A070 8905BF40 8905E4A0 8905FFA8 89061340 8906FB50 89076CD8 89078A60 89098CB8 8909D2B8 890A8A28 890A90D0 890AF210
+# 890B1A18 890C1BC8 890CD2B8 890D8258 890D9360 890DB7F0 890DC6C0 890E6518 890E6DE8 890EA120 89111838 8923EA68
+# (883351E0 and 88335570 had a harmless mark: `xor r30,r30,r30`.) The marks also glued the next function on behind an error call.

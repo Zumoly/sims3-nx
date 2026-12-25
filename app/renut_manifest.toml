@@ -1,12 +1,21 @@
+# The Sims 3 (454108E2). Sims3.xex holds nearly all of the game's code (~129,000 functions), so it is the entrypoint of the
+# code generation: the base's whole-program passes and machine copies run on the entrypoint's tree only. The game still starts
+# from default.xex (the loader); src/main.cpp registers both modules.
 [project]
 sdk_version = "0.10.0"
 name = "renut"
 
 [entrypoint]
-file_path = "assets/default.xex"
+file_path = "assets/Sims3.xex"
 out_directory_path = "generated"
 includes = [
  "renut_config.toml"
 ]
 
-
+[[modules]]
+guest_path = "default.xex"
+file_path = "assets/default.xex"
+out_directory_path = "generated/loader"
+includes = [
+ "loader_config.toml"
+]

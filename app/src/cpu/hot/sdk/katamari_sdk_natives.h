@@ -38,7 +38,7 @@ constexpr int kSdkAbTarget = 661;
 }
 }  // namespace banjo::hand
 
-#if defined(RENUT_KATAMARI_SDK_NATIVES)
+#if defined(RENUT_KATAMARI_SDK_NATIVES) && !defined(SIMS3_NX)  // Sims3-NX: these name Katamari's functions
 
 #define PGR4_CRT_ON(k) (::banjo::hand::SdkOn(0u))
 #define PGR4M_ON(k) (::banjo::hand::SdkOn(1u))

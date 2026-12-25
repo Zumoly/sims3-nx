@@ -341,7 +341,8 @@ endif()
 #     XAudio, XAudio2 / XMA, Direct3D's XGraphics) ported for the functions that are the same instructions here
 #     (app/src/cpu/hot/sdk/katamari_sdk_*_natives.h; their hand.txt lines come last). OFF: none of the headers is included, the
 #     wrappers decline and the recompiled originals run. Run time: toml key katamari_sdk_natives_off, a bit a group.
-option(RENUT_KATAMARI_SDK_NATIVES "The SDK library natives ported from PGR4 (tools/port_natives.py); OFF: not included" ON)
+# Sims3-NX: OFF, the headers name Katamari's functions; the XDK natives of this game's own addresses come later.
+option(RENUT_KATAMARI_SDK_NATIVES "The SDK library natives ported from PGR4 (tools/port_natives.py); OFF: not included" OFF)
 if(RENUT_KATAMARI_SDK_NATIVES)
     add_compile_definitions(RENUT_KATAMARI_SDK_NATIVES=1)
 endif()
@@ -503,7 +504,7 @@ endif()
 # shader harvest): src/katamari_keys.cpp defines the keys of those files that the kept ones still read.
 # renut-ultimate (2026-11-20, port 193): the game's name in the build stamp (src/build_stamp.cpp) and the NRO's title. A
 # port sets its own here.
-set(RENUT_GAME_NAME "Beautiful Katamari")
+set(RENUT_GAME_NAME "The Sims 3")
 
 # pokersmash-nx (2026-11-25): the number of bulk-copy shards, set here only. tools/localize_native.py reads this line
 # (one app/generated/hot/banjo_hot_bulk_<k>.inc per shard) and each shard k is compiled by src/cpu/banjo_hot_shard_<k>.cpp
@@ -613,6 +614,30 @@ else()
         src/profiler/nfsmw_perfil_pc.cpp)
 endif()
 
+# Sims3-NX (2026-12-25): this port's renderer reads the game's own PM4 command stream (src/sims3/deko3d_graphics.cpp, from the
+# first port); Renut has no Direct3D signatures for this game's XDK (2.0.11626) yet. ON: the app is src/sims3 with the base's
+# game-code units and profilers, without Renut, the Mass Effect renderer and the sample game's units.
+option(SIMS3_PM4_RENDERER "The Sims 3's app and its own PM4 renderer instead of Renut" ON)
+if(SIMS3_PM4_RENDERER)
+    set(BANJO_RENUT_RENDERER OFF CACHE BOOL "Build Renut's native renderer in (banjo_renderer = renut)" FORCE)
+    set(RENUT_SOURCES
+        src/sims3/main.cpp
+        src/sims3/deko3d_graphics.cpp
+        src/build_stamp.cpp
+        src/renut_branch_thunks.cpp
+        src/blur_small_alloc.cpp
+        src/sims3/sims3_enhancements.cpp
+        src/cpu/banjo_codegen_checks.cpp
+        src/cpu/banjo_forms_selfcheck.cpp
+        src/cpu/banjo_hot_guest.cpp
+        ${BANJO_HOT_SHARD_FILES}
+        src/profiler/profiler.cpp
+        src/profiler/cpu_profiler_switch.cpp
+        src/profiler/stall_watch_switch.cpp
+        src/banjo_pgo.cpp
+        src/renut_bolt.cpp)
+endif()
+
 if(WIN32)
 list(APPEND RENUT_SOURCES icon/app.rc)
     add_executable(renut WIN32 ${RENUT_SOURCES})
@@ -659,11 +684,23 @@ endif()
 # banjo-nx (2026-10-17): Ryujinx starts NROs without argv[0]; the SDK then takes the NRO's usual place on the SD
 # (sdk/src/core/filesystem_posix.cpp). A console's hbloader always passes the path, so nothing changes there.
 if(REXGLUE_PLATFORM_SWITCH AND TARGET rexcore)
-    target_compile_definitions(rexcore PRIVATE REX_SWITCH_FALLBACK_EXE="/switch/katamari-nx/katamari-nx.nro")
+    target_compile_definitions(rexcore PRIVATE REX_SWITCH_FALLBACK_EXE="/switch/Sims3/sims3.nro")
 endif()
 
 # banjo-nx (2026-10-16): Renut's Direct3D-level renderer as a second renderer, chosen at boot (banjo_renderer = "renut";
 # cmake/banjo_renut_gpu.cmake, docs/renut-renderer-port.md). OFF builds banjo-nx's own renderer only.
+if(SIMS3_PM4_RENDERER)
+    # sims3_ui_shaders.h (our UI shaders and the game's translated ones, compiled by uam) is private: out/, not in the tree.
+    target_include_directories(renut PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../out/sims3")
+    target_link_libraries(renut PRIVATE deko3d)
+    target_compile_definitions(renut PRIVATE SIMS3_NX=1)
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/sims3_switch_defaults.toml" SIMS3_BUILTIN_TEXT)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/src/sims3/sims3_builtin_config.h.in"
+                   "${CMAKE_CURRENT_BINARY_DIR}/builtin_config/sims3_builtin_config.h" @ONLY)
+    target_include_directories(renut PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/builtin_config")
+    target_compile_definitions(renut PRIVATE SIMS3_BUILTIN_CONFIG=1)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sims3_switch_defaults.toml")
+endif()
 option(BANJO_RENUT_RENDERER "Build Renut's native renderer in (banjo_renderer = renut)" ON)
 if(BANJO_RENUT_RENDERER)
     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/banjo_renut_gpu.cmake")
@@ -724,6 +761,14 @@ endif()
 foreach(_banjo_target renut renut_recomp ${_renut_module_targets})
     if(TARGET ${_banjo_target})
         target_compile_options(${_banjo_target} PRIVATE -ffp-contract=off -fno-strict-aliasing)
+    endif()
+endforeach()
+# Sims3-NX: a second module's calls through pointers keep their own words only (REX_INDIRECT_SHARED off there). The shared table
+# rex_targets is one for the whole NRO, but its words are offsets from RexSiteAnchor, which each module has a copy of
+# (rexglue_switch_link_module makes hidden symbols local): a word one module wrote would send the other to a wrong function.
+foreach(_renut_module ${_renut_module_targets})
+    if(TARGET ${_renut_module})
+        target_compile_options(${_renut_module} PRIVATE -UREX_INDIRECT_SHARED)
     endif()
 endforeach()
 
@@ -1463,6 +1508,7 @@ endif()
 set(BANJO_GLSLANG_VALIDATOR "${CMAKE_CURRENT_SOURCE_DIR}/../out/glslang/StandAlone/glslangValidator.exe"
     CACHE FILEPATH "Host glslangValidator")
 set(BANJO_GENERATED_SHADER_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated-shaders")
+if(NOT SIMS3_PM4_RENDERER)  # Sims3-NX: the base renderer's shaders; ours come compiled (src/sims3/shaders)
 set(BANJO_EDRAM_SHADER_INCLUDES)
 foreach(_shader masseffect_edram_7e3_to_rgba8 masseffect_edram_rgba8_to_7e3 masseffect_edram_16f_to_16f me_resolve_exp_bias me_edram_depth_to_rgba8 me_edram_depth_to_16f me_edram_import me_edram_color_to_depth me_edram_depth_to_depth me_edram_depth_to_stencil me_edram_color_to_stencil me_edram_depth_to_depth_msaa2 me_edram_depth_msaa2_to_depth_1x me_edram_depth_to_stencil_msaa2 me_edram_depth_msaa2_to_stencil_1x me_edram_raw64_to_rgba8 me_edram_rgba8_to_raw64 me_edram_raw64_to_16f me_edram_16f_to_raw64 me_edram_raw64_to_raw64 me_edram_depth_to_raw64 me_edram_raw64_to_depth me_depth_resolve_guestspace me_depth_resolve_guestspace_msaa2 me_edram_stencil_to_buffer me_edram_stencil_msaa2_to_buffer me_edram_color_stencil_to_buffer me_edram_color_to_color me_edram_r64_to_r64 sa2_resolve_copy)
     set(_extension comp)
@@ -1486,6 +1532,7 @@ foreach(_shader masseffect_edram_7e3_to_rgba8 masseffect_edram_rgba8_to_7e3 mass
 endforeach()
 add_custom_target(banjo_edram_shaders DEPENDS ${BANJO_EDRAM_SHADER_INCLUDES})
 add_dependencies(renut banjo_edram_shaders)
+endif()
 target_include_directories(renut PRIVATE
     "${BANJO_GENERATED_SHADER_DIR}"
     src/me
@@ -1729,7 +1776,7 @@ if(REXGLUE_PLATFORM_SWITCH)
     # settings compiled in (src/renut_app.h BuiltInConfig), and the player's katamari.toml, written next to the NRO when
     # it is missing (DefaultConfigFile). KATAMARI_BUILTIN_CONFIG=OFF: test builds that read a full renut.toml.
     option(KATAMARI_BUILTIN_CONFIG "Switch: the fixed settings compiled in, the player's options in katamari.toml" ON)
-    if(KATAMARI_BUILTIN_CONFIG)
+    if(KATAMARI_BUILTIN_CONFIG AND NOT SIMS3_PM4_RENDERER)
         # ssasr-nx (2026-11-28; port 394): both files parsed here as the runtime will (strict TOML: Python's tomllib). The
         # runtime loads the fixed settings before its log is up, so a file it refuses (a key set twice, say) is refused
         # without a word and the build runs on the code's defaults: ssasr-nx's defaults toml set one key twice for three
@@ -1769,6 +1816,9 @@ if(REXGLUE_PLATFORM_SWITCH)
                      "${CMAKE_CURRENT_SOURCE_DIR}/katamari_switch.toml")
     endif()
     set(RENUT_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../tools/switch/icon/katamari_icon.jpg")
+    if(SIMS3_PM4_RENDERER)
+        set(RENUT_ICON "${CMAKE_CURRENT_SOURCE_DIR}/src/sims3/icon.jpg")
+    endif()
     set(RENUT_ICON_ARG)
     if(EXISTS "${RENUT_ICON}")
         set(RENUT_ICON_ARG ICON "${RENUT_ICON}")
@@ -1780,8 +1830,8 @@ if(REXGLUE_PLATFORM_SWITCH)
     # 2026-12-14 (the user): version 1.0.3, the same settings as 1.0.2 on the base's ports up to 765, trained anew.
     rexglue_switch_add_nro(renut
         NAME "${RENUT_GAME_NAME}"  # port 193: set once, above
-        AUTHOR "ChanseyIsTheBest"
-        VERSION "1.0.3"
+        AUTHOR "Zumoly"
+        VERSION "0.2.0"
         ${RENUT_ICON_ARG})
 endif()
 
@@ -1792,14 +1842,14 @@ if(WIN32)
     target_link_options(renut PRIVATE "LINKER:/DEBUG:FULL")
 endif()
 
-if(REXGLUE_PLATFORM_SWITCH AND NOT BANJO_SWITCH_DIAG_CENSUS)  # banjo-nx (2026-11-20), see the option above
+if(REXGLUE_PLATFORM_SWITCH AND NOT BANJO_SWITCH_DIAG_CENSUS AND TARGET banjo_renut_gpu)  # banjo-nx (2026-11-20), see the option above
     if(NOT BANJO_SWITCH_DIAG_CENSUS_RENDERER)  # pgr4-nx (2026-12-10), see that option
         target_compile_definitions(banjo_renut_gpu PRIVATE RENUT_DIAG_CENSUS_OFF)
     endif()
     target_compile_definitions(renut PRIVATE RENUT_DIAG_CENSUS_OFF)
 endif()
 
-if(REXGLUE_PLATFORM_SWITCH AND BANJO_SWITCH_RENUT_DEBUG_INFO)
+if(REXGLUE_PLATFORM_SWITCH AND BANJO_SWITCH_RENUT_DEBUG_INFO AND TARGET banjo_renut_gpu)
     target_compile_options(banjo_renut_gpu PRIVATE -g)
     target_compile_options(plume PRIVATE -g)
     target_link_options(renut PRIVATE -g)  # LTO: the link writes the late debug info of the units compiled with -g

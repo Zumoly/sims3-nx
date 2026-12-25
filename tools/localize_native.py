@@ -1169,6 +1169,8 @@ class Hooks:
         for p in glob.glob(os.path.join(GEN, '*_init.cpp')):
             if re.search(r'\{ 0x83[0-9A-Fa-f]{6},', open(p, encoding='utf-8', errors='ignore').read()):
                 addr_re = r'(?<![0-9A-Fa-f])(8[23][0-9A-Fa-f]{6})(?![0-9A-Fa-f])'
+            if re.search(r'\{ 0x(?:8[4-9A-F]|9)[0-9A-Fa-f]+,', open(p, encoding='utf-8', errors='ignore').read()):
+                addr_re = r'(?<![0-9A-Fa-f])([89][0-9A-Fa-f]{7})(?![0-9A-Fa-f])'  # Sims3-NX: the game's code is at 0x88290000-0x89261A90
         roots = [os.path.join(APP, 'src'), os.path.join(ROOT, 'sdk', 'src'), os.path.join(ROOT, 'sdk', 'include')]
         # sasrt-nx (2026-11-11, port 74; its idea 29): not app/config/renut_gpu_funcs.toml any more. It is a game's map of
         # Direct3D's names (a reference: no code hooks through it; this base's Renut hooks Direct3D by address,
@@ -3205,7 +3207,8 @@ def localize(index, hooks, reach, root, what, opts, out_dir, quiet=False, hand=N
     for name in members:
         a, n = addr[name]
         ranges.append((a, n))
-        h = fnv1a64(image[a - IMAGE_BASE:a - IMAGE_BASE + n], h)
+        image_base = reg_liveness_mod.lds.image_base_of(image, IMAGE_BASE)  # Sims3-NX: this image's own, from its PE header
+        h = fnv1a64(image[a - image_base:a - image_base + n], h)
     rid = identifier(root)
     callees = [m for m in members[1:]]
     # The registers the hand-written natives in this header leave as they found them where the original changes them.

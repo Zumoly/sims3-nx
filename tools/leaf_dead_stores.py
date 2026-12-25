@@ -487,6 +487,36 @@ def calling_text(path, text):
 LIVE_OUT_JSON = os.path.join(ROOT, 'out', 'leaf_live_out.json')
 
 
+def image_entry_point(img, image_base):
+    """The entry point in the image's PE header (Sims3-NX); the constant above when there is no PE header."""
+    pe = struct.unpack_from('<I', img, 0x3C)[0] if len(img) > 0x40 else 0
+    if img[pe:pe + 4] != b'PE\0\0':
+        return ENTRY_POINT
+    return image_base + struct.unpack_from('<I', img, pe + 24 + 16)[0]
+
+
+def image_base_of(img, fallback):
+    """The image base in the image's PE header (Sims3-NX), or the fallback when there is no PE header."""
+    pe = struct.unpack_from('<I', img, 0x3C)[0] if len(img) > 0x40 else 0
+    if img[pe:pe + 4] != b'PE\0\0':
+        return fallback
+    return struct.unpack_from('<I', img, pe + 24 + 28)[0]
+
+
+def xex_exports(img, image_base):
+    """Sims3-NX: the functions of the image's XEX export tables (xex2_export_table: magic 48000000 00485645 48000000, the image
+    base's high half, the count, the first ordinal, then one offset from the image base per ordinal)."""
+    found, magic = [], struct.pack('>3I', 0x48000000, 0x00485645, 0x48000000)
+    at = img.find(magic)
+    while at >= 0:
+        if at % 4 == 0 and at + 0x2C <= len(img):
+            high, count = struct.unpack_from('>2I', img, at + 0x20)
+            if high == image_base >> 16 and 0 < count < 65536 and at + 0x2C + 4 * count <= len(img):
+                found += [image_base + o for o in struct.unpack_from('>%dI' % count, img, at + 0x2C)]
+        at = img.find(magic, at + 4)
+    return found
+
+
 def address_taken(gen, image, starts, bodies):
     pch = open(glob.glob(os.path.join(gen, '*_pch.h'))[0], encoding='utf-8').read()
     value = lambda name: int(re.search(r'#define %s (0x[0-9A-Fa-f]+)' % name, pch).group(1), 16)
@@ -521,7 +551,13 @@ def address_taken(gen, image, starts, bodies):
                     a = ((hi16 << 16) | (lo16 & 0xFFFF)) if m.group(1) == 'ori' else ((hi16 << 16) + lo16) & 0xFFFFFFFF
                     if a in starts and a not in resolved:
                         taken[a].add('lis pair')
-    taken[ENTRY_POINT].add('entry point')
+    # Sims3-NX (2026-12-25): the entry point of THIS image (its PE header), not the sample game's: the host calls it, and its
+    # result is read (DllMain of a DLL whose tree is the main one). And every function the XEX exports by ordinal: another
+    # module calls them, and the export table holds offsets from the image base, so no data word above names them.
+    taken[image_entry_point(img, image_base)].add('entry point')
+    for a in xex_exports(img, image_base):
+        if a in starts:
+            taken[a].add('xex export')
     # blur-nx (2026-11-12, from sasrt-nx's guard finding): a promoted indirect call with several targets is one line
     # (`if (REX_PROMOTED_IS(...)) { ... sub_A(ctx, base); } else if (REX_PROMOTED_IS(...)) { ... sub_B(ctx, base); }`),
     # and the parse below records its first target only as the node's call: B's LiveOut would miss what this caller
@@ -584,7 +620,7 @@ def address_taken(gen, image, starts, bodies):
                 continue
             if not NAMES_ALL:
                 text = calling_text(path, text)  # ssasr-nx (loads batch M3)
-            for h in re.findall(r'(?<![0-9A-Fa-f])(8[23][0-9A-Fa-f]{6})(?![0-9A-Fa-f])', text):
+            for h in re.findall(r'(?<![0-9A-Fa-f])([89][0-9A-Fa-f]{7})(?![0-9A-Fa-f])', text):  # Sims3-NX: any guest code address
                 a = int(h, 16)
                 if a in starts:
                     taken[a].add('named in ' + os.path.relpath(path, ROOT).replace(os.sep, '/'))

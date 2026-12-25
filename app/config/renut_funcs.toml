@@ -1,58 +1,397 @@
-# katamari-nx: named functions and function boundaries of Beautiful Katamari (docs/katamari-notes.md, "Code generation").
+# Sims3.xex (title update 1): real functions missing from .pdata, and ones reached only through data pointers or
+# code-built addresses. From the original project (Sims3-NX/work/tu_fast/app/sims3_manifest.toml).
 [functions]
-# First codegen (2026-10-30): three "target not in any function", each a function reached only by a tail jump from a
-# thunk, after its neighbour's blr / bctr and padding (tools/ppc_dis.py):
-#   0x825387E8 from 0x82538814 (`addi r3,r3,-4; b 0x825387E8`): `addi r11,r3,4; lwz r10,4(r11); addi r3,r10,1;
-#     stw r3,4(r11); blr` (an AddRef through an adjusted this).
-#   0x8266DEA0 from 0x82270930 (`b 0x8266DEA0`): `mr r11,r4; mr r4,r3; mr r3,r11; lwz r10,0(r11); lwz r11,136(r10);
-#     bctr` (a virtual call through the second argument's vtable, slot 34).
-#   0x82408488 from 0x823DD968 (`addi r3,r11,288; b 0x82408488`): a table lookup that tail-calls sub_824A3650.
-"0x825387E8" = { }
-"0x8266DEA0" = { }
-"0x82408488" = { }
-# Second codegen: three "Unresolved conditional branch". Each target is a `li r3,0; blr` tail that the scanner left
-# outside the function branching to it (0x822AC5C0's function ends at the blr before it; sub_82685530 is a registered
-# start that branches back to 0x82685528, its entry stub's tail). Declared as functions of their own, the branches
-# become conditional tail calls with the same effect (return 0). 0x82685520 (`cmplwi cr6,r4,0; bne cr6,0x82685530`,
-# then the tail) is the entry stub of the function the scanner started at 0x82685530: declared as one function over
-# the whole body (the generator emits no fall-through into a next function, and refuses overlapping declarations).
-"0x822AC5E8" = { end = 0x822AC5F0 }
-"0x82685520" = { end = 0x826855C8 }
+"0x8859F250" = { size = 0x60 }
+"0x88AA7778" = { size = 0x58 }
+"0x88A8BD48" = { size = 0x70 }
+"0x88500420" = { size = 0x18 }
+"0x884EC4B8" = { size = 0xC }
 
-# katamari-nx (2026-10-30 evening, the register-diet codegen): split pieces that read non-volatile registers their
-# parent set up (tools/read_before_write.py on code generated WITH non_volatile_as_local, out/audit/gen2; the pieces
-# also listed in overrides.toml carry the mark there). Without it sub_824CF3F8 read a zeroed r31 and handed a wrong
-# frame to its __finally funclet: the boot crash of the first diet build.
-"0x824C97F0" = { share_registers = true }  # reads r30
-"0x824C9B80" = { share_registers = true }  # reads r30
-"0x827F91D4" = { share_registers = true }  # reads r31
-"0x828C74A8" = { share_registers = true }  # reads r24 r26 r27 r29
-"0x828C8DE8" = { share_registers = true }  # reads r30
-"0x828CC530" = { share_registers = true }  # reads r22
-"0x828D0AC8" = { share_registers = true }  # reads r29
-"0x828D27B0" = { share_registers = true }  # reads r30
-"0x828D2B28" = { share_registers = true }  # reads r17
-"0x828D6CA0" = { share_registers = true }  # reads r25
-"0x828D7780" = { share_registers = true }  # reads r15 r17 r27 r28 r29 r30
-"0x828E4F78" = { share_registers = true }  # reads r18 r19 r28
-"0x828ED618" = { share_registers = true }  # reads f26 f27 f28 f29 f30 r14 r22 r23 r26 r31
-"0x82904F58" = { share_registers = true }  # reads r22 r24
-"0x82912CF0" = { share_registers = true }  # reads r30
-"0x82917C90" = { share_registers = true }  # reads r26
-"0x8291A458" = { share_registers = true }  # reads r28 r29
-"0x82927520" = { share_registers = true }  # reads f31 r16 r17 r18 r23 r25 r28 r29
-"0x8292FC58" = { share_registers = true }  # reads r24 r25 r26
-"0x829304B8" = { share_registers = true }  # reads r25 r29
-"0x82939A30" = { share_registers = true }  # reads r28
-"0x8293C418" = { share_registers = true }  # reads r31
-"0x8293D220" = { share_registers = true }  # reads r22
-"0x829462A0" = { share_registers = true }  # reads r28 r30
-"0x829469A8" = { share_registers = true }  # reads r16 r22 r24 r25 r29
-"0x82949378" = { share_registers = true }  # reads r20 r28 r29 r30
-"0x82949DE8" = { share_registers = true }  # reads f31 r22 r23 r24 r25
-"0x82970030" = { share_registers = true }  # reads r28
-"0x829EC658" = { share_registers = true }  # reads v69 v72
-"0x829ECA00" = { share_registers = true }  # reads v69
-"0x829ECCC0" = { share_registers = true }  # reads v69 v72
-"0x829ECF28" = { share_registers = true }  # reads v69
-"0x829EE070" = { share_registers = true }  # reads v64 v65
+# Reached only through data pointers or code-built addresses (missing_funcs_tu.py on the patched image).
+"0x882D3EE8" = { size = 0x60 }
+"0x882EAA38" = { size = 0x88 }
+"0x882EF7C8" = { size = 0x34 }
+"0x8831BC28" = { size = 0x8 }
+"0x8831BC30" = { size = 0x8 }
+"0x8831BC38" = { size = 0x8 }
+"0x8831BC40" = { size = 0x14 }
+"0x8831BD28" = { size = 0x4 }
+"0x8831DEA0" = { size = 0x4 }
+"0x88321AD0" = { size = 0x8 }
+"0x88323C28" = { size = 0x8 }
+"0x88323C30" = { size = 0x8 }
+"0x8835BD30" = { size = 0x24 }
+"0x8835BD80" = { size = 0x18 }
+"0x8835BD98" = { size = 0x18 }
+"0x8835BE48" = { size = 0x8 }
+"0x8835C330" = { size = 0x8 }
+"0x8835D608" = { size = 0x24 }
+"0x8835D6D8" = { size = 0x8 }
+"0x8835FB70" = { size = 0x8 }
+"0x8835FB78" = { size = 0x8 }
+"0x8835FCA0" = { size = 0x8 }
+"0x88371F18" = { size = 0x8 }
+"0x88371F20" = { size = 0x8 }
+"0x88382288" = { size = 0x18 }
+"0x883822A0" = { size = 0x18 }
+"0x883822B8" = { size = 0x2C }
+"0x88382B38" = { size = 0x24 }
+"0x88385EA8" = { size = 0x2C }
+"0x88386478" = { size = 0xC }
+"0x88386698" = { size = 0x10 }
+"0x883866A8" = { size = 0x10 }
+"0x883866B8" = { size = 0x24 }
+"0x88387B58" = { size = 0x8 }
+"0x88388930" = { size = 0x8 }
+"0x8838F9E8" = { size = 0x8 }
+"0x88391398" = { size = 0x8 }
+"0x883913A0" = { size = 0x8 }
+"0x88391460" = { size = 0x8 }
+"0x883916A8" = { size = 0x18 }
+"0x883916C0" = { size = 0x8 }
+"0x883917C0" = { size = 0x28 }
+"0x883917E8" = { size = 0x24 }
+"0x88391858" = { size = 0x14 }
+"0x88395528" = { size = 0x8 }
+"0x88395530" = { size = 0x8 }
+"0x88395538" = { size = 0x8 }
+"0x88395540" = { size = 0x8 }
+"0x88395548" = { size = 0x8 }
+"0x88395550" = { size = 0x8 }
+"0x88395558" = { size = 0x8 }
+"0x88405350" = { size = 0x10C }
+"0x88411CC8" = { size = 0x8 }
+"0x88411CD0" = { size = 0x8 }
+"0x88427E18" = { size = 0x20 }
+"0x88427E38" = { size = 0x24 }
+"0x88427E80" = { size = 0x20 }
+"0x88427EA0" = { size = 0x14 }
+"0x8842ACD8" = { size = 0x18 }
+"0x8842ACF0" = { size = 0x18 }
+"0x8844AD78" = { size = 0xF4 }
+"0x8844CAC8" = { size = 0x8 }
+"0x8845FBF0" = { size = 0xC }
+"0x88473F60" = { size = 0x8 }
+"0x8847B6F0" = { size = 0x4 }
+"0x884A6130" = { size = 0x8 }
+"0x884A6138" = { size = 0x8 }
+"0x884A6140" = { size = 0x8 }
+"0x884A6148" = { size = 0x8 }
+"0x884BD518" = { size = 0x8 }
+"0x884BDBD8" = { size = 0x8 }
+"0x884EC4C8" = { size = 0x1C }
+"0x884EC748" = { size = 0x8 }
+"0x884EC750" = { size = 0x8 }
+"0x884FF500" = { size = 0x8 }
+"0x884FF508" = { size = 0x8 }
+"0x884FF6B0" = { size = 0x8 }
+"0x884FF738" = { size = 0x8 }
+"0x884FF798" = { size = 0x24 }
+"0x88515F30" = { size = 0x8 }
+"0x88516820" = { size = 0x8 }
+"0x885218E8" = { size = 0x8 }
+"0x885218F0" = { size = 0x8 }
+"0x885218F8" = { size = 0x8 }
+"0x88521C20" = { size = 0x8 }
+"0x88521C28" = { size = 0x8 }
+"0x88521C30" = { size = 0x8 }
+"0x88521C38" = { size = 0x8 }
+"0x8852C528" = { size = 0x8 }
+"0x885368F0" = { size = 0x8 }
+"0x885368F8" = { size = 0x8 }
+"0x885404A0" = { size = 0x8 }
+"0x885404A8" = { size = 0x8 }
+"0x88540678" = { size = 0x8 }
+"0x88540680" = { size = 0x8 }
+"0x88540688" = { size = 0x8 }
+"0x88540690" = { size = 0x8 }
+"0x88540698" = { size = 0x8 }
+"0x885406A8" = { size = 0x8 }
+"0x885406C0" = { size = 0x28 }
+"0x88540898" = { size = 0x8 }
+"0x885408B0" = { size = 0x8 }
+"0x885408B8" = { size = 0x8 }
+"0x885408C0" = { size = 0x8 }
+"0x885408C8" = { size = 0x8 }
+"0x885408D0" = { size = 0x8 }
+"0x8854D288" = { size = 0x8 }
+"0x8854D290" = { size = 0x8 }
+"0x8854F638" = { size = 0x10 }
+"0x8855AD80" = { size = 0x8 }
+"0x8856D088" = { size = 0x8 }
+"0x8856D090" = { size = 0x8 }
+"0x8856D098" = { size = 0x8 }
+"0x8856D0A0" = { size = 0x8 }
+"0x8856D0A8" = { size = 0x8 }
+"0x88591E60" = { size = 0x8 }
+"0x8859A168" = { size = 0x8 }
+"0x8859A170" = { size = 0x8 }
+"0x8859A178" = { size = 0x8 }
+"0x8859A188" = { size = 0x8 }
+"0x8859A6A8" = { size = 0xC }
+"0x885A0A80" = { size = 0x8 }
+"0x885A2F78" = { size = 0x14 }
+"0x885BA820" = { size = 0x2C }
+"0x885BB7A0" = { size = 0x20 }
+"0x885F6AC8" = { size = 0x8 }
+"0x885F9B48" = { size = 0x24 }
+"0x885F9B80" = { size = 0x8 }
+"0x885F9BE0" = { size = 0x18 }
+"0x8860EFE0" = { size = 0x8 }
+"0x886BCB08" = { size = 0x18 }
+"0x88754378" = { size = 0x8 }
+"0x88754388" = { size = 0x8 }
+"0x887556A0" = { size = 0x84 }
+"0x8876EC90" = { size = 0x8 }
+"0x8877A900" = { size = 0x8 }
+"0x8877B0C8" = { size = 0x4 }
+"0x887A1938" = { size = 0x14 }
+"0x887C8D20" = { size = 0x14 }
+"0x887EFC78" = { size = 0x10 }
+"0x887EFC88" = { size = 0xC }
+"0x887F80D0" = { size = 0x8 }
+"0x88802DF8" = { size = 0x20 }
+"0x8881CD58" = { size = 0x8 }
+"0x8881CD60" = { size = 0x8 }
+"0x8881EF40" = { size = 0x8 }
+"0x8881FB48" = { size = 0x8 }
+"0x8881FB50" = { size = 0x8 }
+"0x88867948" = { size = 0x8 }
+"0x88875878" = { size = 0x8 }
+"0x88875880" = { size = 0x8 }
+"0x88875890" = { size = 0x8 }
+"0x88878E58" = { size = 0x10 }
+"0x88879160" = { size = 0x8 }
+"0x88879478" = { size = 0x8 }
+"0x88879488" = { size = 0x8 }
+"0x88879688" = { size = 0x8 }
+"0x88879690" = { size = 0x8 }
+"0x8887A020" = { size = 0x8 }
+"0x8887A028" = { size = 0x8 }
+"0x8887A030" = { size = 0x8 }
+"0x88899CD8" = { size = 0x8 }
+"0x88899CE0" = { size = 0x8 }
+"0x888B9FE8" = { size = 0x8 }
+"0x8890DCD0" = { size = 0x28 }
+"0x88914390" = { size = 0xC }
+"0x8891E9B0" = { size = 0x18 }
+"0x8891E9C8" = { size = 0x18 }
+"0x8891E9E0" = { size = 0x18 }
+"0x8891E9F8" = { size = 0x18 }
+"0x8891EA10" = { size = 0x18 }
+"0x8891EA28" = { size = 0x18 }
+"0x8891EA40" = { size = 0x18 }
+"0x8891EA58" = { size = 0x18 }
+"0x88946D70" = { size = 0x14 }
+"0x8894B110" = { size = 0x14 }
+"0x8894B1D0" = { size = 0x18 }
+"0x8894B1E8" = { size = 0x1C }
+"0x889640D8" = { size = 0x8 }
+"0x88972888" = { size = 0x24 }
+"0x88972B68" = { size = 0x10 }
+"0x889A5F08" = { size = 0xC }
+"0x889A78C0" = { size = 0x44 }
+"0x88A0AD30" = { size = 0x10 }
+"0x88A1D848" = { size = 0x18 }
+"0x88A3BBA8" = { size = 0x8 }
+"0x88A7B0A0" = { size = 0x24 }
+"0x88A7DB30" = { size = 0x14 }
+"0x88AB01C8" = { size = 0x14 }
+"0x88AC5988" = { size = 0x20 }
+"0x88B177A8" = { size = 0x8 }
+"0x88B216A8" = { size = 0x10 }
+"0x88B792E8" = { size = 0x8 }
+"0x88B792F8" = { size = 0x8 }
+"0x88B94A70" = { size = 0x8 }
+"0x88B9B5B0" = { size = 0x10 }
+"0x88BD4010" = { size = 0x14 }
+"0x88C269E0" = { size = 0x4 }
+"0x88C2FBB0" = { size = 0x14 }
+"0x88C3EBF0" = { size = 0x8 }
+"0x88C4C0A8" = { size = 0x8 }
+"0x88C761E8" = { size = 0x8 }
+"0x88C7B160" = { size = 0x8 }
+"0x88C7C858" = { size = 0x8 }
+"0x88C8E790" = { size = 0x8 }
+"0x88CC9140" = { size = 0x10 }
+"0x88CC9150" = { size = 0x10 }
+"0x88CC9160" = { size = 0x10 }
+"0x88CFC6D8" = { size = 0x8 }
+"0x88D6BE50" = { size = 0x10 }
+"0x88D6BE60" = { size = 0x10 }
+"0x88D6BE70" = { size = 0x8 }
+"0x88D9E1B0" = { size = 0x38 }
+"0x88DA9BF0" = { size = 0x8 }
+"0x88DB2F50" = { size = 0x4 }
+"0x88DB3EC8" = { size = 0x8 }
+"0x88DBBC18" = { size = 0x18 }
+"0x88DD0458" = { size = 0x18 }
+"0x88DD0470" = { size = 0x14 }
+"0x88DD1E30" = { size = 0x10 }
+"0x88DD1F98" = { size = 0x20 }
+"0x88DD28D8" = { size = 0x34 }
+"0x88DD34B0" = { size = 0x1C }
+"0x88DD3CE0" = { size = 0x28 }
+"0x88DD43D0" = { size = 0x14 }
+"0x88DD4530" = { size = 0x10 }
+"0x88DD46E0" = { size = 0x1C }
+"0x88DD4B30" = { size = 0x28 }
+"0x88DD4B58" = { size = 0x28 }
+"0x88DD4D58" = { size = 0x1C }
+"0x88DD54D0" = { size = 0x18 }
+"0x88DD54E8" = { size = 0x14 }
+"0x88DD5930" = { size = 0x14 }
+"0x88DD5E80" = { size = 0x28 }
+"0x88DD5EA8" = { size = 0x24 }
+"0x88DD6328" = { size = 0x1C }
+"0x88DD63C0" = { size = 0x18 }
+"0x88DD63D8" = { size = 0x14 }
+"0x88DD8358" = { size = 0x1C }
+"0x88DD8ED8" = { size = 0x2C }
+"0x88DD94A8" = { size = 0x10 }
+"0x88DD9688" = { size = 0x10 }
+"0x88DD97E0" = { size = 0x24 }
+"0x88DD98A0" = { size = 0x2C }
+"0x88DD9AF8" = { size = 0x10 }
+"0x88DD9BD0" = { size = 0x14 }
+"0x88DDA4D8" = { size = 0x20 }
+"0x88DDA7B0" = { size = 0x10 }
+"0x88DDA7C0" = { size = 0x20 }
+"0x88DDA7E0" = { size = 0x10 }
+"0x88DDA7F0" = { size = 0x10 }
+"0x88DF7410" = { size = 0x58 }
+"0x88DF7708" = { size = 0x8 }
+"0x88DF7710" = { size = 0x8 }
+"0x88DFD188" = { size = 0x44 }
+"0x88DFD210" = { size = 0x44 }
+"0x88DFDF08" = { size = 0x44 }
+"0x88E06980" = { size = 0x8 }
+"0x88E07D28" = { size = 0x44 }
+"0x88E08268" = { size = 0x44 }
+"0x88E12390" = { size = 0x30 }
+"0x88E123C0" = { size = 0x30 }
+"0x88E12460" = { size = 0x30 }
+"0x88E12490" = { size = 0x30 }
+"0x88E124C0" = { size = 0x30 }
+"0x88E124F0" = { size = 0x6C }
+"0x88E19CB0" = { size = 0x18 }
+"0x88E19CC8" = { size = 0x18 }
+"0x88E27F88" = { size = 0x10 }
+"0x88E28BE0" = { size = 0x10 }
+"0x88E28BF0" = { size = 0x10 }
+"0x88E28C00" = { size = 0x10 }
+"0x88E28C10" = { size = 0x10 }
+"0x88E28C20" = { size = 0x10 }
+"0x88E28C30" = { size = 0x10 }
+"0x88E28C40" = { size = 0x10 }
+"0x88E28C50" = { size = 0x10 }
+"0x88E28C60" = { size = 0x10 }
+"0x88E28C70" = { size = 0x10 }
+"0x88E28C80" = { size = 0x10 }
+"0x88E28C90" = { size = 0x10 }
+"0x88E28CA0" = { size = 0x10 }
+"0x88E28CB0" = { size = 0x10 }
+"0x88E28CC0" = { size = 0x10 }
+"0x88E28CD0" = { size = 0x10 }
+"0x88E28CE0" = { size = 0x10 }
+"0x88E28CF0" = { size = 0x10 }
+"0x88E28D00" = { size = 0x10 }
+"0x88FB5DF0" = { size = 0x10 }
+"0x88FB5ED0" = { size = 0x28 }
+"0x88FB5EF8" = { size = 0x28 }
+"0x88FB5F20" = { size = 0x28 }
+"0x88FB5F48" = { size = 0x28 }
+"0x88FB6360" = { size = 0x20 }
+"0x88FB6380" = { size = 0x4 }
+"0x88FB6398" = { size = 0x10 }
+"0x88FB63A8" = { size = 0x10 }
+"0x88FB63B8" = { size = 0x10 }
+"0x88FB63C8" = { size = 0x10 }
+"0x88FB63D8" = { size = 0x10 }
+"0x88FB63E8" = { size = 0x10 }
+"0x88FB63F8" = { size = 0x10 }
+"0x88FB6408" = { size = 0x10 }
+"0x88FB6418" = { size = 0x10 }
+"0x89047AB0" = { size = 0x4 }
+"0x8907D538" = { size = 0x74 }
+"0x890FE5B0" = { size = 0x18 }
+"0x89138700" = { size = 0x2C }
+"0x89150308" = { size = 0x8 }
+"0x89150310" = { size = 0x8 }
+"0x89175900" = { size = 0x8 }
+"0x89175918" = { size = 0x8 }
+"0x89175C60" = { size = 0x8 }
+"0x89175C70" = { size = 0x8 }
+"0x89175EB8" = { size = 0x8 }
+"0x891760A8" = { size = 0x8 }
+"0x891761B0" = { size = 0x8 }
+"0x891761C0" = { size = 0x8 }
+"0x89176388" = { size = 0x8 }
+"0x89176518" = { size = 0x8 }
+"0x89176528" = { size = 0x8 }
+"0x89176530" = { size = 0x8 }
+"0x89176690" = { size = 0x8 }
+"0x89176790" = { size = 0x8 }
+"0x891767A0" = { size = 0x10 }
+"0x89176B48" = { size = 0x8 }
+"0x89177878" = { size = 0x18 }
+"0x89177890" = { size = 0x8 }
+"0x891778C0" = { size = 0x24 }
+"0x89177910" = { size = 0x24 }
+"0x89177958" = { size = 0x1C }
+"0x89179F28" = { size = 0x8 }
+"0x89179F38" = { size = 0x8 }
+"0x8917A0B8" = { size = 0x8 }
+"0x8917C748" = { size = 0x8 }
+"0x8917F268" = { size = 0x8 }
+"0x8917F270" = { size = 0x8 }
+"0x8917FF68" = { size = 0x8 }
+"0x8917FF70" = { size = 0x8 }
+"0x89180F18" = { size = 0x8 }
+"0x89180F20" = { size = 0x8 }
+"0x89180F30" = { size = 0x8 }
+"0x89184D08" = { size = 0x8 }
+"0x89184D10" = { size = 0x8 }
+"0x89184D18" = { size = 0x8 }
+"0x89185920" = { size = 0x8 }
+"0x89185930" = { size = 0x8 }
+"0x891870E8" = { size = 0x8 }
+"0x89187100" = { size = 0x8 }
+"0x89187108" = { size = 0x8 }
+"0x89187110" = { size = 0x8 }
+"0x89187118" = { size = 0x8 }
+"0x891AABC0" = { size = 0x24 }
+"0x891ABE38" = { size = 0x8 }
+"0x891BCA40" = { size = 0x28 }
+"0x891E2880" = { size = 0x30 }
+"0x89211F88" = { size = 0x8 }
+"0x89211F90" = { size = 0x8 }
+"0x89211FA0" = { size = 0x8 }
+"0x89217FD0" = { size = 0x8 }
+"0x89217FE0" = { size = 0x8 }
+"0x89217FE8" = { size = 0x8 }
+"0x89217FF0" = { size = 0x8 }
+"0x89218288" = { size = 0x8 }
+"0x89218290" = { size = 0x8 }
+"0x892182A0" = { size = 0x8 }
+"0x892182A8" = { size = 0x8 }
+"0x892182B0" = { size = 0x8 }
+"0x892182B8" = { size = 0x8 }
+"0x892182C0" = { size = 0x8 }
+"0x892182C8" = { size = 0x8 }
+"0x892182D0" = { size = 0x8 }
+"0x892182D8" = { size = 0x8 }
+"0x892188B0" = { size = 0x18 }
+"0x892195F0" = { size = 0x8 }
+"0x8921A340" = { size = 0x8 }
+"0x8921A348" = { size = 0x8 }
+"0x8921D150" = { size = 0x2C }
+"0x8925C200" = { size = 0x18 }
+"0x8925C218" = { size = 0x18 }
+"0x8925C230" = { size = 0x18 }
+"0x8925C248" = { size = 0x18 }
+"0x8925C260" = { size = 0x18 }
+"0x8925C278" = { size = 0x18 }
+"0x8925C290" = { size = 0x18 }
+"0x8925C2A8" = { size = 0x18 }
+"0x8925C2C0" = { size = 0x18 }

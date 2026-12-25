@@ -1,0 +1,13 @@
+# The Switch build's fixed settings, compiled into the NRO and applied before sims3.toml (which overrides them).
+# The Sims 3 mixes two channels instead of 5.1 folded down by the host.
+audio_speaker_config = 1
+# One profile, whichever controller holds the game.
+xam_all_users_signed_in = true
+banjo_cpu_enhancements = true
+banjo_noncpu_enhancements = true
+banjo_cpu_guest_cas_no_barrier = true
+kernel_critsec_pcr_owner = true
+thread_signal_skip_idle = true
+# The app sets the GPU clock itself (src/sims3/deko3d_graphics.cpp).
+banjo_gpu_boost = false
+gpu_plugin = ""

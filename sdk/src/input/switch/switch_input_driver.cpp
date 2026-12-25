@@ -233,6 +233,13 @@ void (*rex_switch_capture_combo)() = nullptr;
 
 REXCVAR_DECLARE(bool, input_rumble_shaped);  // input_system.cpp (port 543)
 
+// Sims3-NX: the cheat menu (app/src/sims3/deko3d_graphics.cpp). Player 1's Switch buttons go through Sims3CheatPad first:
+// holding MINUS opens the menu, which then takes every button; a short MINUS press still reaches the game as Back. While
+// Sims3CheatShoulders() is true the game also sees LB + RB + LT + RT held, the console version's combination that asks to turn
+// cheats on. Weak: the SDK links without the app.
+extern "C" __attribute__((weak)) uint64_t Sims3CheatPad(uint64_t held);
+extern "C" __attribute__((weak)) int Sims3CheatShoulders(void);
+
 namespace rex::ui {
 // rex/ui/overlay/debug_overlay.h (not included here because it pulls in ImGui).
 bool DebugOverlayOpen();
@@ -1351,8 +1358,18 @@ void SwitchInputDriver::Poll(size_t index) {
     }
   }
   // Route recording (a test tool) follows player 1: the handheld, or No1 when the handheld is not in use.
-  if (index == 0 || (index == 1 && !slots_[0]->connected)) {
+  const bool player_one = index == 0 || (index == 1 && !slots_[0]->connected);
+  if (player_one) {
     RouteRecording(held, left, right);
+    if (Sims3CheatPad) {  // Sims3-NX. Bit 63 set: the menu has the pad, so the game sees nothing, sticks included.
+      const uint64_t filtered = Sims3CheatPad(held);
+      if (filtered >> 63) {
+        held = 0;
+        left = right = HidAnalogStickState{};
+      } else {
+        held = filtered;
+      }
+    }
   }
   DispatchMenuShortcuts(slot, held);
   // blur-nx (2026-11-18): the game menu's buttons (input_menu_combo, A+B+X+Y+L+R by default). While the combo's
@@ -1394,6 +1411,11 @@ void SwitchInputDriver::Poll(size_t index) {
   // ZL and ZR are digital.
   gamepad.left_trigger = (held & table.left_trigger) ? 0xFF : 0;
   gamepad.right_trigger = (held & table.right_trigger) ? 0xFF : 0;
+  if (player_one && Sims3CheatShoulders && Sims3CheatShoulders()) {  // Sims3-NX
+    buttons |= X_INPUT_GAMEPAD_LEFT_SHOULDER | X_INPUT_GAMEPAD_RIGHT_SHOULDER;
+    gamepad.buttons = buttons;
+    gamepad.left_trigger = gamepad.right_trigger = 0xFF;
+  }
   // HID reports up as positive Y, like XInput, so no inversion is needed.
   if (const int32_t dz = REXCVAR_GET(input_stick_deadzone); dz > 0) {  // port 195
     auto apply = [dz](HidAnalogStickState& st) {

@@ -13,9 +13,15 @@ rem   folder's cache when it holds the other value. Unset, a new folder has them
 rem   (the option's Switch default), and GUARD_FORMS=ON sets them OFF (a guard needs its hooks). Each form has its own
 rem   PGO profile: pgo\ (hooked) and pgo-inplace\ (in place), docs/building.md.
 rem Uses the VS-bundled CMake/Ninja (Windows paths) and devkitA64 GCC via the toolchain file.
+rem gears-nx (2026-11-20): this PC's VS 2022 Community, devkitPro on D: and its Python where the usual ones are not.
 set "VSROOT=C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools"
-set "PATH=C:\Python314;%VSROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%VSROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
+if not exist "%VSROOT%" set "VSROOT=C:\Program Files\Microsoft Visual Studio\2022\Community"
+rem r6v-nx (2026-12-08): PYDIR (env) first: tools\r6v_build_switch.bat sets this PC's Python.
+if "%PYDIR%"=="" set "PYDIR=C:\Program Files\Python313"
+if not exist "%PYDIR%\python.exe" set "PYDIR=D:\Program Files\Python\Python310"
+set "PATH=%PYDIR%;%VSROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%VSROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
 set "DEVKITPRO=C:/devkitPro"
+if not exist "C:\devkitPro\devkitA64" set "DEVKITPRO=D:/devkitpro"
 set "ROOT=%~dp0.."
 if "%NVK_SDK%"=="" set "NVK_SDK=C:/devkitPro/mesa-switch-main-nfsmw-source/mesa-switch-main/mesa-unified-install/opt/devkitpro/portlibs/switch"
 if "%BUILD_DIR%"=="" set "BUILD_DIR=%ROOT%\app\out\switch"
@@ -24,7 +30,7 @@ if not exist "%BUILD_DIR%\CMakeCache.txt" (
   cmake -S "%ROOT%\app" -B "%BUILD_DIR%" -G Ninja -DCMAKE_BUILD_TYPE=Release ^
     "-DCMAKE_TOOLCHAIN_FILE=%ROOT%\tools\switch\cmake\switch-devkitA64.cmake" ^
     "-DREXSDK_DIR=%ROOT%\sdk" "-DREXGLUE_SWITCH_NVK_SDK=%NVK_SDK%" ^
-    -DPYTHON_EXECUTABLE=C:/Python314/python.exe -DPython3_EXECUTABLE=C:/Python314/python.exe %CMAKE_EXTRA% || exit /b 1
+    "-DPYTHON_EXECUTABLE=%PYDIR%\python.exe" "-DPython3_EXECUTABLE=%PYDIR%\python.exe" "-DDEVKITPRO=%DEVKITPRO%" %CMAKE_EXTRA% || exit /b 1
 )
 rem renut-ultimate (2026-11-11, port 78; sasrt-nx's idea 27, its -GuardForms): GUARD_FORMS re-configures the folder only
 rem when its cache holds the other value (the hot sources then compile again in the other form).
@@ -38,4 +44,6 @@ if not "%GUARD_FORMS%"=="" findstr /x /i /c:"SASRT_HOT_GUARD_FORMS:BOOL=%GUARD_F
 if not "%BANJO_RECONFIGURE%"=="" (
   cmake %BANJO_RECONFIGURE% "%BUILD_DIR%" || exit /b 1
 )
+rem r6v-nx (2026-12-08): a build.ninja lost to a drive dropping out is made again from the cache.
+if not exist "%BUILD_DIR%\build.ninja" cmake "%BUILD_DIR%" || exit /b 1
 cmake --build "%BUILD_DIR%" -j %JOBS% %*

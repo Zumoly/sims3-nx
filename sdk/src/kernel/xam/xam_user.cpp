@@ -595,6 +595,15 @@ uint32_t XamUserReadProfileSettingsEx(uint32_t title_id, uint32_t user_index, ui
     out_setting->setting_id = setting_id;
 
     if (setting && setting->is_set) {
+      // Sims3-NX: the buffer holds what the setting id reserves. The Sims 3 writes 1024 bytes to its 1000-byte title
+      // settings, and copying them all back ran 24 bytes past each setting: that destroyed a heap block header and the
+      // game's heap walk at startup never finished.
+      if (setting->type == UserProfile::Setting::Type::BINARY) {
+        UserProfile::Setting::Key key;
+        key.value = setting_id;
+        auto* binary = static_cast<UserProfile::BinarySetting*>(setting);
+        if (binary->value.size() > key.size) binary->value.resize(key.size);
+      }
       setting->Append(&out_setting->data, &out_stream);
     }
     ++out_setting;
@@ -665,6 +674,13 @@ u32 XamUserWriteProfileSettings_entry(u32 title_id, u32 user_index, u32 setting_
       case UserProfile::Setting::Type::BINARY: {
         uint8_t* binary_ptr = REX_KERNEL_MEMORY()->TranslateVirtual(setting.data.binary.ptr);
         size_t binary_size = setting.data.binary.size;
+        // Sims3-NX: cut to what the setting id reserves (see XamUserReadProfileSettingsEx), before the limit below, which
+        // would leave The Sims 3's 1024-byte settings out.
+        if (setting_type == UserProfile::Setting::Type::BINARY) {
+          UserProfile::Setting::Key key;
+          key.value = static_cast<uint32_t>(setting.setting_id);
+          if (binary_size > key.size) binary_size = key.size;
+        }
         // pokersmash-nx (2026-11-25, pokersmash_profile_binary_limit): a profile setting holds at most 1,000 bytes
         // (XPROFILE_SETTING_MAX_SIZE); a larger size (a bad record) is logged and that setting left out, the others
         // written, rather than that many bytes copied from guest memory.

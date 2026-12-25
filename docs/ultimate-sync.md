@@ -1,6 +1,6 @@
 # Sims3-NX on the renut ultimate base
 
-- **Base:** renut_nx_ultimate_base, commit `5c5e409a`, taken 2026-12-25 (`docs/rebasing-a-port-prompt.md`). Branch `ultimate`.
+- **Base:** renut_nx_ultimate_base, commit `5c5e409a`, taken 2026-12-25 (`docs/rebasing-a-port-prompt.md`).
 - **Stage A (now):** the base's code generator, passes, SDK runtime and build, with this port's own PM4 deko3d renderer
   (`app/src/sims3/`, CMake `SIMS3_PM4_RENDERER`). Renut (stage B) needs Direct3D signatures for XDK 2.0.11626, which the base does
   not have.
@@ -20,12 +20,13 @@
 - **SDK:** `xam_user.cpp` cuts BINARY profile settings to their id's size (the game writes 1024 bytes to 1000-byte settings; the
   base's `pokersmash_profile_binary_limit` would leave them out), `switch_input_driver.cpp` (the cheat menu's buttons),
   `xam_info.cpp` (the menu's language choice), `switch_perf.cpp` (a missing bracket).
+- **The register diet** (`non_volatile_as_local`, `elide_lr_stores`, `non_argument_as_local` in `app/renut_config.toml`), with its two
+  audited `share_registers` marks in `app/perf_overrides.toml`; `tools/sims3_share_marks_check.py` refuses a wrong one.
 - **Off:** the sample game's lists and natives (`RENUT_KATAMARI_SDK_NATIVES`), store cards (`BANJO_GEN_STORE_CARDS=OFF`: this renderer
-  does not read them), the register diet (`non_volatile_as_local`, `elide_lr_stores`, `non_argument_as_local`) until its audited
-  `share_registers` list is written.
+  does not read them).
 
 ## Order of the next steps
 
-1. This build running on the Switch, compared with the old port at the same clocks.
-2. The register diet, from `read_before_write.py` and `non_argument_audit.py`.
-3. Hot lists from a console profile, promotions, the memory predictor, then PGO and LTO.
+1. The register diet on a console, compared with the same build without it at the same clocks.
+2. Hot lists from a console profile, promotions, the memory predictor, then PGO and LTO.
+3. Renut at XDK 2.0.11626 (stage B).

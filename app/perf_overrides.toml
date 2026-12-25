@@ -1,0 +1,8 @@
+# Split pieces that read registers their parent set: they share the parent's registers under the register diet (renut_config.toml).
+# From tools/read_before_write.py on a tree generated with the diet, 2026-12-25 (docs/diet/share_registers.txt).
+# Only functions WITHOUT a save helper of their own (`bl __savegprlr_N` first): the mark drops that save, and the function then destroys its
+# caller's r14-r31. 27 such marks crashed the game's shader compiler (2026-12-25). Run read_before_write.py on the raw generated code with
+# --noreturn=88F18990,890339E0,89033B90 (longjmp and the shader compiler's two error functions).
+[functions]
+"0x88DF10A0" = { share_registers = true }  # reads r28 r29
+"0x88F30EE4" = { share_registers = true }  # reads r19
